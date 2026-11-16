@@ -87,6 +87,7 @@ bolsas %>%
 notas_com_bolsa <- notas %>%
   left_join(bolsas, by = "id_aluno")
 
+
 notas_com_bolsa
 nrow(notas_com_bolsa) # 4: a quantidade de alunos de notas foi preservada
 
