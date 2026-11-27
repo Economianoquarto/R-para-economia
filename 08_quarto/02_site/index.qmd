@@ -1,0 +1,38 @@
+---
+title: "Participação Setorial no Valor Adicionado"
+subtitle: "Exemplo de site em Quarto, sem elementos dinâmicos"
+toc: false                        # esta página não precisa de índice lateral
+---
+
+Bem-vindo! Este site mostra quanto a **agropecuária**, a **indústria** e os
+**serviços** representam no Valor Adicionado (VA) dos municípios do
+**Maranhão** em 2021.
+
+Os dados vêm do **SIDRA/IBGE** (Tabela 5938, PIB dos Municípios) e os mapas, da
+malha municipal do IBGE, pelo pacote **geobr**.
+
+::: {.callout-note}
+## Este exemplo precisa de internet
+Os dados do SIDRA e a malha dos municípios são baixados **na hora de gerar o
+site**. Sem internet, a renderização falha.
+:::
+
+## O que há neste site
+
+- [Dados](dados.qmd): como baixar a Tabela 5938 com `sidrar`, como calcular as
+  participações setoriais e as conferências feitas na base.
+- [Gráficos](graficos.qmd): composição do VA nos maiores municípios e
+  distribuição da participação da agropecuária, feitos com `ggplot2`.
+- [Mapas](mapas.qmd): setor predominante e participação de cada setor, por
+  município, com `geobr` e `geom_sf()`.
+- [Sobre](sobre.qmd): como este site foi montado.
+
+Cada item acima é um arquivo `.qmd` diferente. O menu no topo da página vem do
+arquivo `_quarto.yml`.
+
+## Versão dinâmica
+
+Este site é a versão **estática** do painel
+[Participação Setorial no Valor Adicionado](https://github.com/Economianoquarto/VA),
+em que o leitor escolhe o estado em um menu. Aqui não há menu nem servidor: o R
+roda uma única vez, na hora de gerar o site, e tudo vira página HTML comum.

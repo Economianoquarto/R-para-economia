@@ -1,0 +1,27 @@
+# ----------------------------------------------------------------------------
+# _quarto.yml: configuração do BLOG inteiro.
+#
+# Um blog em Quarto é um site ("type: website") com duas ideias a mais:
+# 1. cada post é um arquivo .qmd dentro da pasta posts/;
+# 2. a página inicial (index.qmd) tem uma "listing", que monta sozinha a
+#    lista de posts lendo o cabeçalho (título, data, descrição) de cada um.
+# ----------------------------------------------------------------------------
+
+project:
+  type: website
+
+website:
+  title: "Blog Valor Adicionado"
+  navbar:
+    right:                   # menu alinhado à direita
+      - href: index.qmd
+        text: "Posts"
+      - href: sobre.qmd
+        text: "Sobre"
+  page-footer: "Material didático do curso Economia no Quarto. Fonte: IBGE."
+
+lang: pt
+
+format:
+  html:
+    theme: cosmo

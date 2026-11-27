@@ -1,0 +1,35 @@
+---
+title: "Sobre"
+---
+
+Este blog é um exemplo didático do curso **Economia no Quarto: Ciência de
+Dados para Economia**, de Caio Lopes.
+
+## Como ele foi montado
+
+| Arquivo ou pasta        | Papel no blog                                                  |
+|-------------------------|----------------------------------------------------------------|
+| `_quarto.yml`           | Configuração geral: menu, tema e idioma                        |
+| `index.qmd`             | Página inicial, com a lista automática de posts (`listing`)    |
+| `sobre.qmd`             | Esta página                                                    |
+| `posts/_metadata.yml`   | Opções que valem para todos os posts (autor, código dobrável)  |
+| `posts/*/index.qmd`     | Um post por pasta                                              |
+
+Para gerar o blog, abra a pasta `03_blog` e rode `quarto render` no terminal.
+O resultado é uma pasta chamada `_site`, com arquivos HTML comuns. Abra
+`_site/index.html` no navegador para ver o blog.
+
+## Fontes
+
+- IBGE, SIDRA, Tabela 5938: *Produto Interno Bruto dos Municípios*, 2021
+  (valores em mil reais, a preços correntes). Baixada com o pacote `sidrar`.
+- IBGE, malha municipal de 2021, baixada com o pacote `geobr`.
+
+## O que este blog não tem
+
+Não há menus que dependam do R, mapas interativos nem aplicativos Shiny. Os
+números, tabelas, gráficos e mapas são calculados uma única vez, na hora de
+gerar o blog.
+
+O material completo do curso está em
+[github.com/Economianoquarto/R-para-economia](https://github.com/Economianoquarto/R-para-economia).

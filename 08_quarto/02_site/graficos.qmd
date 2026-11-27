@@ -1,0 +1,121 @@
+---
+title: "Gráficos"
+---
+
+```{r}
+#| label: dados-sidra
+
+# Cada .qmd é uma sessão do R independente: esta página precisa baixar e
+# preparar os dados de novo. É o mesmo código da página "Dados", que está
+# oculto aqui porque o _quarto.yml diz "echo: false".
+
+library(tidyverse)
+library(sidrar)
+
+uf_codigo <- 21   # código do IBGE do estado (21 = Maranhão)
+
+va_sidra <- get_sidra(
+  x = 5938, variable = c(498, 513, 517, 525, 6575), period = "2021",
+  geo = "City", geo.filter = list("State" = uf_codigo)
+)
+
+va_municipios <- va_sidra %>%
+  select(
+    code_muni = `Município (Código)`, municipio = Município,
+    variavel = `Variável (Código)`, valor = Valor
+  ) %>%
+  pivot_wider(names_from = variavel, values_from = valor) %>%
+  transmute(
+    code_muni,
+    municipio = str_remove(municipio, " - [A-Z]{2}$"),
+    va_total = `498`, va_agro = `513`, va_industria = `517`,
+    va_servicos = `525` + `6575`
+  ) %>%
+  mutate(
+    part_agro = va_agro / va_total,
+    part_industria = va_industria / va_total,
+    part_servicos = va_servicos / va_total
+  )
+
+# Mesmas cores dos mapas do site.
+cores_setores <- c(
+  "Agropecuária" = "#2ca25f",
+  "Indústria"    = "#f16913",
+  "Serviços"     = "#3182bd"
+)
+```
+
+Nesta página o código está **oculto**, porque a configuração global do site
+(`_quarto.yml`) diz `echo: false`. Só o resultado aparece. Para mostrar o
+código de um bloco específico, basta escrever `#| echo: true` dentro dele,
+como no bloco do histograma, mais abaixo. (O código de download e preparo dos
+dados está na página [Dados](dados.qmd).)
+
+## Composição do VA nos dez maiores municípios
+
+A @fig-composicao mostra, para os dez municípios de maior VA total, como o VA
+se divide entre os três setores. Cada barra soma 100%.
+
+```{r}
+#| label: fig-composicao
+#| fig-cap: "Composição do valor adicionado dos dez maiores municípios, 2021"
+#| fig-alt: "Gráfico de barras horizontais empilhadas até 100%, com a participação de agropecuária, indústria e serviços no valor adicionado dos dez maiores municípios."
+
+# Os dez maiores municípios pelo VA total.
+dez_maiores <- va_municipios %>%
+  arrange(desc(va_total)) %>%
+  slice_head(n = 10)
+
+# Formato comprido: de uma linha por município para uma linha por município x setor.
+composicao_dez_maiores <- dez_maiores %>%
+  select(municipio, va_agro, va_industria, va_servicos) %>%
+  pivot_longer(cols = starts_with("va_"), names_to = "setor", values_to = "va") %>%
+  mutate(
+    setor = recode(setor,
+      va_agro = "Agropecuária", va_industria = "Indústria", va_servicos = "Serviços"
+    ),
+    municipio = fct_reorder(municipio, va, .fun = sum)   # ordena pelo VA total
+  )
+
+ggplot(composicao_dez_maiores, aes(x = va, y = municipio, fill = setor)) +
+  geom_col(position = "fill") +                          # cada barra vai a 100%
+  scale_x_continuous(labels = scales::percent) +
+  scale_fill_manual(values = cores_setores) +
+  labs(x = "Participação no VA", y = NULL, fill = "Setor",
+       caption = "Fonte: IBGE (SIDRA, tabela 5938)") +
+  theme_minimal(base_size = 14)
+```
+
+Os municípios aparecem do maior VA total (em cima) para o menor (embaixo).
+
+## Quanto a agropecuária pesa nos municípios?
+
+A @fig-histograma conta quantos municípios têm cada nível de participação da
+agropecuária no VA. Cada barra cobre uma faixa de 5 pontos percentuais.
+
+```{r}
+#| label: fig-histograma
+#| fig-cap: "Distribuição da participação da agropecuária no valor adicionado dos municípios, 2021"
+#| fig-alt: "Histograma com o número de municípios em cada faixa de participação da agropecuária no valor adicionado."
+#| echo: true
+
+ggplot(va_municipios, aes(x = part_agro)) +
+  geom_histogram(binwidth = 0.05, boundary = 0, fill = "#2ca25f", color = "white") +
+  scale_x_continuous(labels = scales::percent_format(accuracy = 1)) +
+  labs(
+    x = "Participação da agropecuária no VA do município",
+    y = "Número de municípios",
+    caption = "Fonte: IBGE (SIDRA, tabela 5938)"
+  ) +
+  theme_minimal(base_size = 14)
+```
+
+```{r}
+#| label: contagem-agro-baixa
+
+n_agro_baixa <- sum(va_municipios$part_agro < 0.10)
+```
+
+Em `r n_agro_baixa` dos `r nrow(va_municipios)` municípios
+(`r round(100 * n_agro_baixa / nrow(va_municipios))`%), a agropecuária responde
+por menos de 10% do VA. (Os números do texto são escritos pelo R.)

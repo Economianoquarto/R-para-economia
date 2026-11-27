@@ -1,0 +1,135 @@
+---
+title: "Dados"
+execute:
+  echo: true                      # nesta página queremos MOSTRAR o código
+                                  # (a configuração global, em _quarto.yml, esconde)
+format:
+  html:
+    code-fold: true               # o código aparece dentro de uma caixa dobrável
+    code-summary: "Ver o código"
+---
+
+## De onde vêm os dados
+
+Os dados são da **Tabela 5938 do SIDRA/IBGE** (PIB dos Municípios), referentes a
+2021 e aos municípios do Maranhão. Eles são baixados com o pacote `sidrar`, na
+hora de gerar o site. Pedimos cinco variáveis:
+
+| Código | Variável                                                  | Uso neste site            |
+|--------|-----------------------------------------------------------|---------------------------|
+| 498    | Valor adicionado bruto total                              | total do município        |
+| 513    | Valor adicionado bruto da agropecuária                    | setor **agropecuária**    |
+| 517    | Valor adicionado bruto da indústria                       | setor **indústria**       |
+| 525    | Valor adicionado bruto da administração pública           | parte dos **serviços**    |
+| 6575   | Valor adicionado bruto dos demais serviços                | parte dos **serviços**    |
+
+Todos os valores estão em **mil reais**, a preços correntes. O grupo
+**serviços** é a soma da administração pública (525) com os demais serviços
+(6575).
+
+## Baixando os dados do SIDRA
+
+O resultado do SIDRA tem uma linha por **município × variável**. Como pedimos
+cinco variáveis, esperamos 5 vezes o número de municípios.
+
+```{r}
+#| label: download-sidra
+
+library(tidyverse)
+library(sidrar)
+
+uf_codigo <- 21   # código do IBGE do estado (21 = Maranhão)
+
+va_sidra <- get_sidra(
+  x = 5938,                                  # tabela: PIB dos Municípios
+  variable = c(498, 513, 517, 525, 6575),    # as cinco variáveis da tabela acima
+  period = "2021",                           # ano fixo (reprodutível)
+  geo = "City",                              # resultado por município
+  geo.filter = list("State" = uf_codigo)     # só os municípios do estado
+)
+
+nrow(va_sidra)
+```
+
+Uma amostra do que o SIDRA devolveu (repare nas colunas `Variável` e `Valor`):
+
+```{r}
+#| label: amostra-sidra
+
+va_sidra %>%
+  select(`Município`, `Variável (Código)`, Valor) %>%
+  head(6) %>%
+  knitr::kable(row.names = FALSE, format.args = list(big.mark = "."))
+```
+
+## Calculando as participações
+
+Aqui **a unidade de observação muda**: `va_sidra` tem uma linha por município ×
+variável e `va_municipios` terá uma linha por **município**. A função
+`pivot_wider()` coloca cada variável em uma coluna (tutorial 04).
+
+```{r}
+#| label: preparo-va
+
+va_municipios <- va_sidra %>%
+  select(
+    code_muni = `Município (Código)`,   # código do IBGE, como texto
+    municipio = Município,
+    variavel  = `Variável (Código)`,
+    valor     = Valor                   # em mil reais
+  ) %>%
+  pivot_wider(names_from = variavel, values_from = valor) %>%
+  transmute(
+    code_muni,
+    municipio = str_remove(municipio, " - [A-Z]{2}$"),   # tira o " - MA" do nome
+    va_total       = `498`,
+    va_agro        = `513`,
+    va_industria   = `517`,
+    va_adm_publica = `525`,
+    va_servicos    = `525` + `6575`     # serviços = adm. pública + demais serviços
+  ) %>%
+  mutate(
+    part_agro      = va_agro / va_total,
+    part_industria = va_industria / va_total,
+    part_servicos  = va_servicos / va_total
+  )
+```
+
+## Conferências
+
+Cada município deve aparecer uma vez, não pode haver valor ausente e a soma dos
+três setores deve fechar com o VA total.
+
+```{r}
+#| label: conferencias
+
+va_municipios %>%
+  summarise(
+    linhas_sidra      = nrow(va_sidra),             # esperado: 5 x nº de municípios
+    municipios        = n(),                        # esperado: nº de municípios do estado
+    codigos_repetidos = anyDuplicated(code_muni),   # esperado: 0
+    valores_ausentes  = sum(is.na(va_total)),       # esperado: 0
+    maior_diferenca   = max(abs(va_agro + va_industria + va_servicos - va_total))
+  )
+```
+
+A coluna `maior_diferenca` está em mil reais. Uma diferença de 1 ou 2 mil reais
+é só arredondamento na fonte, desprezível diante do VA total dos municípios.
+
+## Os dez maiores municípios
+
+```{r}
+#| label: tabela-maiores
+
+va_municipios %>%
+  arrange(desc(va_total)) %>%
+  slice_head(n = 10) %>%
+  transmute(
+    Município = municipio,
+    `VA total (R$ milhões)` = round(va_total / 1000),     # mil reais -> milhões
+    `Agropecuária (%)` = round(100 * part_agro, 1),
+    `Indústria (%)`    = round(100 * part_industria, 1),
+    `Serviços (%)`     = round(100 * part_servicos, 1)
+  ) %>%
+  knitr::kable(align = "lrrrr", format.args = list(big.mark = ".", decimal.mark = ","))
+```

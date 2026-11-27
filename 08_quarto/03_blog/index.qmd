@@ -1,0 +1,26 @@
+---
+title: "Blog Valor Adicionado"
+subtitle: "Exemplo de blog em Quarto, sem elementos dinâmicos"
+listing:
+  contents: posts              # pasta onde ficam os posts
+  sort: "date desc"            # do mais recente para o mais antigo
+  type: default                # modelo de lista (outros: grid, table)
+  categories: true             # mostra a lista de categorias ao lado
+page-layout: full
+title-block-banner: true       # faixa colorida atrás do título
+---
+
+Três posts curtos sobre a participação da agropecuária, da indústria e dos
+serviços no Valor Adicionado dos municípios do **Maranhão** em 2021. Os dados
+vêm do SIDRA/IBGE (Tabela 5938) e os mapas, do pacote `geobr`.
+
+::: {.callout-note}
+## Este exemplo precisa de internet
+Os dados e a malha dos municípios são baixados **na hora de gerar o blog**.
+Sem internet, a renderização falha.
+:::
+
+A lista abaixo é montada automaticamente pelo Quarto. Para publicar um novo
+post, basta criar uma nova pasta dentro de `posts/`, com um arquivo
+`index.qmd` e um cabeçalho com título, data e descrição. Não é preciso editar
+esta página.

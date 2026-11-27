@@ -1,0 +1,144 @@
+---
+title: "O que é valor adicionado?"
+description: "O conceito, os dados da Tabela 5938 do SIDRA e uma tabela com o valor adicionado do Maranhão por setor."
+date: "2026-11-10"
+categories: [conceitos, tabelas]
+---
+
+## A ideia
+
+O **valor adicionado (VA)** de um setor é o que ele acrescenta à economia: o
+valor do que produz menos o valor dos insumos que comprou de outros setores
+para produzir. Somando o VA de todos os setores, obtemos o valor adicionado
+bruto total. Somando a ele os impostos, líquidos de subsídios, sobre produtos,
+obtemos o **PIB**.
+
+O IBGE divulga o VA de cada município dividido em grupos de atividades. Neste
+blog usamos três grandes setores:
+
+- **agropecuária**;
+- **indústria**;
+- **serviços**, que aqui inclui a administração pública (com a educação e a
+  saúde públicas) e todos os demais serviços.
+
+## Baixando os dados do SIDRA
+
+Usamos a **Tabela 5938** (PIB dos Municípios), com o pacote `sidrar`. Pedimos
+cinco variáveis, todas em mil reais e de 2021, para os municípios do Maranhão
+(código 21 do IBGE):
+
+| Código | Variável                                         |
+|--------|--------------------------------------------------|
+| 498    | Valor adicionado bruto total                     |
+| 513    | Valor adicionado bruto da agropecuária           |
+| 517    | Valor adicionado bruto da indústria              |
+| 525    | Valor adicionado bruto da administração pública  |
+| 6575   | Valor adicionado bruto dos demais serviços       |
+
+```{r}
+#| label: download-sidra
+
+library(tidyverse)
+library(sidrar)
+
+uf_codigo <- 21   # código do IBGE do estado (21 = Maranhão)
+
+va_sidra <- get_sidra(
+  x = 5938,                                  # tabela: PIB dos Municípios
+  variable = c(498, 513, 517, 525, 6575),    # as cinco variáveis da tabela acima
+  period = "2021",                           # ano fixo (reprodutível)
+  geo = "City",                              # resultado por município
+  geo.filter = list("State" = uf_codigo)     # só os municípios do estado
+)
+
+nrow(va_sidra)   # esperado: 5 x nº de municípios do Maranhão
+```
+
+O SIDRA devolve uma linha por **município × variável**. Com `pivot_wider()`,
+colocamos cada variável em uma coluna e passamos a ter uma linha por
+**município**. Os serviços são a soma da administração pública (525) com os
+demais serviços (6575).
+
+```{r}
+#| label: preparo-va
+
+va_municipios <- va_sidra %>%
+  select(
+    code_muni = `Município (Código)`,   # código do IBGE, como texto
+    municipio = Município,
+    variavel  = `Variável (Código)`,
+    valor     = Valor                   # em mil reais
+  ) %>%
+  pivot_wider(names_from = variavel, values_from = valor) %>%
+  transmute(
+    code_muni,
+    municipio = str_remove(municipio, " - [A-Z]{2}$"),   # tira o " - MA" do nome
+    va_total       = `498`,
+    va_agro        = `513`,
+    va_industria   = `517`,
+    va_servicos    = `525` + `6575`
+  )
+
+# Conferência: um município por linha e nenhum valor ausente.
+tibble(
+  municipios        = nrow(va_municipios),
+  codigos_repetidos = anyDuplicated(va_municipios$code_muni),   # esperado: 0
+  valores_ausentes  = sum(is.na(va_municipios))                 # esperado: 0
+)
+```
+
+## O valor adicionado do estado
+
+Para ter o número do estado inteiro, **somamos os municípios**. Isso é uma
+agregação: a unidade de observação passa de município para **estado**, e a base
+fica com uma linha.
+
+```{r}
+#| label: va-estado
+
+va_estado <- va_municipios %>%
+  summarise(
+    agropecuaria = sum(va_agro),
+    industria    = sum(va_industria),
+    servicos     = sum(va_servicos),
+    total        = sum(va_total)
+  )
+
+va_estado
+```
+
+Em formato de tabela, com o valor em R\$ bilhões (mil reais ÷ 1.000.000) e a
+participação de cada setor no total:
+
+```{r}
+#| label: tabela-estado
+
+va_estado %>%
+  pivot_longer(
+    cols = c(agropecuaria, industria, servicos),
+    names_to = "setor",
+    values_to = "va"
+  ) %>%
+  mutate(setor = recode(setor,
+    agropecuaria = "Agropecuária", industria = "Indústria", servicos = "Serviços"
+  )) %>%
+  transmute(
+    Setor = setor,
+    `VA (R$ bilhões)` = round(va / 1e6, 1),
+    `Participação (%)` = round(100 * va / total, 1)
+  ) %>%
+  knitr::kable(align = "lrr", format.args = list(decimal.mark = ","))
+```
+
+Em 2021, o valor adicionado bruto total do Maranhão foi de
+R\$ `r format(round(va_estado$total / 1e6, 1), decimal.mark = ",")` bilhões.
+
+::: {.callout-note}
+## Os três setores somam 100%?
+Quase. Os valores do SIDRA são arredondados, então a soma dos setores pode
+diferir do total em um ou dois mil reais. Para os valores do estado, isso é
+invisível.
+:::
+
+Nos próximos posts, olhamos para dentro do estado: como o VA se divide nos
+maiores municípios e qual setor predomina em cada um.

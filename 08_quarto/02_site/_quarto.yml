@@ -1,0 +1,40 @@
+# ----------------------------------------------------------------------------
+# _quarto.yml: arquivo de configuração do SITE INTEIRO.
+#
+# É ele que transforma uma pasta cheia de .qmd em um site: o Quarto lê este
+# arquivo, vê "type: website" e passa a tratar todos os .qmd da pasta como
+# páginas do mesmo site. Tudo o que for definido aqui vale para todas as
+# páginas, a menos que uma página diga o contrário no próprio cabeçalho.
+# ----------------------------------------------------------------------------
+
+project:
+  type: website              # "website" = várias páginas ligadas por menu
+
+website:
+  title: "Valor Adicionado Setorial"
+  navbar:                    # barra de navegação no topo
+    left:
+      - href: index.qmd      # arquivo da página
+        text: "Início"       # texto que aparece no menu
+      - href: dados.qmd
+        text: "Dados"
+      - href: graficos.qmd
+        text: "Gráficos"
+      - href: mapas.qmd
+        text: "Mapas"
+      - href: sobre.qmd
+        text: "Sobre"
+  page-footer: "Material didático do curso Economia no Quarto. Fonte: IBGE."
+
+lang: pt                     # idioma de todo o site
+
+format:
+  html:
+    theme: cosmo             # aparência (outros: flatly, journal, litera...)
+    toc: true                # índice lateral; cada página pode desligar
+    toc-title: "Nesta página"
+
+execute:
+  echo: false                # por padrão, o código NÃO aparece no site
+  warning: false
+  message: false

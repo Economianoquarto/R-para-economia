@@ -1,0 +1,792 @@
+---
+title: "Guia de comandos: Quarto, SIDRA, geobr e ggplot2"
+subtitle: "Tutorial 08: páginas, sites e blogs sem elementos dinâmicos"
+author: "Curso Economia no Quarto: Ciência de Dados para Economia (Caio Lopes)"
+lang: pt
+engine: markdown                  # este guia só tem texto: nenhum código é executado
+format:
+  pdf:
+    documentclass: scrartcl
+    papersize: a4
+    fontsize: 11pt
+    geometry:
+      - margin=2.3cm
+    toc: true
+    toc-depth: 2
+    colorlinks: true
+    include-in-header:
+      - text: |
+          \usepackage{fvextra}
+          \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+          \usepackage{tikz}
+          \usetikzlibrary{arrows.meta,positioning}
+          \renewcommand{\arraystretch}{1.3}
+---
+
+# Como usar este guia
+
+Este guia explica, com exemplos curtos, os **principais comandos** usados nos
+três exemplos do tutorial 08 (`01_pagina_unica`, `02_site` e `03_blog`). Ele
+não substitui os arquivos dos exemplos: serve para você entender o que cada
+linha deles faz e para consultar quando estiver escrevendo a sua própria página.
+
+Os comandos estão em **três camadas**. Quando algo der errado, a primeira
+pergunta é: em qual camada está o problema?
+
+| Camada                 | Onde você escreve                        | Exemplos                                  |
+|------------------------|------------------------------------------|-------------------------------------------|
+| **1. Terminal**        | aba *Terminal* do RStudio/Posit Cloud    | `quarto render`, `quarto preview`         |
+| **2. Arquivo `.qmd`**  | o próprio arquivo, fora dos blocos de código | `title:`, `toc: true`, `::: {.callout-note}` |
+| **3. Código R**        | dentro dos blocos de código do `.qmd`    | `get_sidra()`, `left_join()`, `ggplot()`  |
+
+O caminho completo é sempre o mesmo: você escreve o `.qmd` (camada 2), com
+código R dentro dele (camada 3), e o Quarto (camada 1) roda o R e monta a
+página.
+
+::: {.callout-tip}
+## Pacotes necessários
+Rode uma vez, no console do R:
+`install.packages(c("tidyverse", "sidrar", "geobr", "sf", "knitr", "rmarkdown"))`.
+O Quarto já vem com o RStudio recente e com o Posit Cloud.
+:::
+
+
+# Parte 1. Comandos do Quarto no terminal
+
+O Quarto é um programa **separado do R**. Ele lê o seu `.qmd`, pede ao R que
+rode os blocos de código e monta a página. Você controla o Quarto digitando
+comandos no **Terminal**.
+
+## Antes de tudo: em que pasta você está?
+
+O Quarto age sobre a pasta em que o terminal está. Se ele disser que não achou
+o arquivo, confira primeiro a pasta.
+
+```bash
+pwd                      # mostra a pasta atual
+ls                       # lista os arquivos da pasta
+cd 08_quarto/02_site     # entra na pasta do site
+cd ..                    # volta uma pasta
+```
+
+## `quarto render`: gerar a página
+
+**Para que serve.** Transforma o `.qmd` em página (HTML ou PDF). É o comando
+mais usado. O botão **Render** do RStudio faz o mesmo para o arquivo aberto.
+
+| Comando                                 | O que gera                                    |
+|-----------------------------------------|-----------------------------------------------|
+| `quarto render pagina_unica.qmd`        | `pagina_unica.html`, ao lado do `.qmd`        |
+| `quarto render` (dentro de um site ou blog) | a pasta `_site/`, com **todas** as páginas |
+| `quarto render guia.qmd --to pdf`       | um PDF (precisa de LaTeX instalado)           |
+
+**O que acontece.** O Quarto roda os blocos de código **de cima para baixo**,
+junta os resultados ao texto e grava o arquivo final. Nos exemplos do tutorial,
+isso inclui baixar os dados do SIDRA e a malha do geobr, então cada página leva
+de 40 a 60 segundos.
+
+**Cuidado.** A página **não se atualiza sozinha**. Mudou o texto ou o código?
+Renderize de novo. Num site ou blog, para atualizar tudo, use `quarto render`
+dentro da pasta do projeto.
+
+## `quarto preview`: ver enquanto escreve
+
+**Para que serve.** Abre uma prévia no navegador que se atualiza toda vez que
+você salva o arquivo. Ótimo para ajustar o texto e o visual.
+
+```bash
+cd 08_quarto/02_site
+quarto preview
+```
+
+Para encerrar a prévia, aperte `Ctrl+C` no terminal.
+
+## `quarto publish`: colocar na internet
+
+**Para que serve.** Renderiza e publica o resultado em um destino. Os destinos
+mais comuns são `quarto-pub`, `gh-pages` (GitHub Pages) e `posit-connect-cloud`.
+
+```bash
+quarto publish gh-pages
+```
+
+Na primeira vez, o Quarto pede que você entre na conta do destino. Detalhes,
+exigências de versão do Quarto e limites de cada plano estão em
+`quarto.org/docs/publishing`.
+
+::: {.callout-note}
+## Sobre o `gh-pages` (GitHub Pages)
+O comando precisa ser rodado **dentro da pasta do projeto** (por exemplo,
+`02_site`), em um repositório Git ligado ao GitHub. Ele renderiza **no seu
+computador**, grava o resultado em um ramo chamado `gh-pages` e o envia ao
+GitHub. O código-fonte continua no ramo principal. Para enviar, você precisa de
+permissão de **escrita** no repositório. O endereço final tem o formato
+`https://usuario.github.io/nome-do-repositorio/`.
+:::
+
+## `quarto --version` e `quarto check`
+
+`quarto --version` mostra a versão instalada. `quarto check` testa se o Quarto
+encontra o R e os pacotes. Use quando a renderização falhar logo no começo.
+
+
+# Parte 2. O arquivo `.qmd`
+
+## As três partes
+
+Um `.qmd` é um arquivo de texto com três tipos de conteúdo:
+
+````markdown
+---
+title: "Meu título"
+format:
+  html:
+    toc: true
+---
+
+## Uma seção
+
+Texto em **Markdown**. O R também escreve no meio da frase: a
+base tem `r nrow(dados)` linhas.
+
+```{r}
+#| label: contagem
+#| echo: true
+
+dados %>% count(setor)
+```
+````
+
+| Parte                       | O que é                                          | No exemplo acima         |
+|-----------------------------|--------------------------------------------------|--------------------------|
+| **Cabeçalho (YAML)**        | configurações, entre dois `---`                  | `title`, `format`        |
+| **Texto (Markdown)**        | o que o leitor lê                                | `## Uma seção`           |
+| **Bloco de código (chunk)** | código R entre ` ```{r} ` e ` ``` `              | o bloco `contagem`       |
+| **Opções do bloco**         | linhas no topo do bloco, iniciadas por #\|       | `label`, `echo`          |
+| **Código em linha**         | `` `r expressao` ``: o R calcula e escreve no texto | `` `r nrow(dados)` `` |
+
+::: {.callout-warning}
+## Duas regras do YAML
+Use **espaços, nunca Tab**, e mantenha o recuo de cada nível. Um espaço a mais
+ou a menos muda o significado, ou dá erro de leitura.
+:::
+
+## O cabeçalho (YAML) da página única
+
+```yaml
+---
+title: "Participação Setorial no Valor Adicionado"
+lang: pt
+format:
+  html:
+    theme: cosmo
+    toc: true
+    code-fold: true
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+```
+
+| Opção                    | O que faz                                                      |
+|--------------------------|----------------------------------------------------------------|
+| `title`, `subtitle`, `author` | título, subtítulo e autor no topo da página              |
+| `lang: pt`               | textos automáticos em português ("Figura 1", "Nesta página")   |
+| `format: html:`          | o formato de saída (HTML, que é uma página web)                |
+| `theme: cosmo`           | aparência. Teste `flatly`, `journal`, `litera`                 |
+| `toc: true`              | índice montado com os títulos `##`                             |
+| `code-fold: true`        | esconde o código numa caixa "Ver o código"                     |
+| `embed-resources: true`  | gera **um único** arquivo `.html`, fácil de enviar             |
+| `execute: echo`          | `true` mostra o código; `false` mostra só o resultado          |
+| `execute: warning, message` | `false` esconde avisos e mensagens do R                     |
+
+## Markdown: o texto da página
+
+| Você escreve                      | O leitor vê                              |
+|-----------------------------------|------------------------------------------|
+| `## Título`                       | um título de seção (`###` é subseção)    |
+| `**negrito**` e `*itálico*`       | **negrito** e *itálico*                  |
+| `- item`                          | lista com marcadores                     |
+| `1. item`                         | lista numerada                           |
+| `[texto](https://site.com)`       | link                                     |
+| `[Dados](dados.qmd)`              | link para outra página do mesmo site     |
+| `---` entre títulos, linha em branco | separa parágrafos e blocos            |
+
+Uma **caixa colorida** (*callout*) destaca um aviso. Os tipos são `note`, `tip`,
+`warning`, `important` e `caution`:
+
+````markdown
+::: {.callout-warning}
+## Serviços inclui administração pública
+O texto da caixa vai aqui.
+:::
+````
+
+Uma **tabela** é escrita com barras verticais:
+
+````markdown
+| Código | Variável                    |
+|--------|-----------------------------|
+| 498    | Valor adicionado bruto total |
+| 513    | Valor adicionado da agropecuária |
+````
+
+## Blocos de código e suas opções
+
+As opções ficam no **topo do bloco**, uma por linha, começando com `#|`. Elas
+vêm **antes** do código, sem linha em branco entre elas e o `{r}`.
+
+````markdown
+```{r}
+#| label: fig-setor-predominante
+#| fig-cap: "Setor predominante em cada município, 2021"
+#| fig-alt: "Mapa do estado colorido pelo setor predominante."
+#| fig-height: 7
+
+ggplot(mapa_va) + geom_sf(aes(fill = setor_predominante))
+```
+````
+
+Cada opção abaixo é escrita em uma linha que começa com `#|`. Por exemplo:
+`#| echo: false`.
+
+| Opção do bloco   | O que faz                                                      |
+|------------------|----------------------------------------------------------------|
+| `label: nome`    | dá nome ao bloco (ajuda a achar erros)                         |
+| `echo: false`    | esconde o código deste bloco e mostra só o resultado           |
+| `fig-cap: "..."` | legenda da figura                                              |
+| `fig-alt: "..."` | texto alternativo, lido por leitores de tela                   |
+| `fig-width: 10`  | largura da figura, em polegadas                                |
+| `fig-height: 7`  | altura da figura, em polegadas                                 |
+
+## Citar uma figura no texto
+
+Se o `label` de um bloco **começa com `fig-`** e o bloco tem `fig-cap`, o Quarto
+numera a figura e deixa você citá-la:
+
+```markdown
+A @fig-setor-predominante pinta cada município com a cor do setor
+de maior participação.
+```
+
+No resultado aparece "A Figura 1 pinta...", com link para a figura. Se
+aparecer `?@fig-nome` no texto, o `label` não começa com `fig-` ou falta o
+`fig-cap`.
+
+## O R escrevendo no meio do texto
+
+```markdown
+O estado analisado é **`r nome_uf`**, com `r nrow(mapa_va)` municípios.
+```
+
+O Quarto troca cada `` `r ...` `` pelo valor calculado. Assim, se os dados
+mudarem, o texto muda junto, sem digitação manual. O objeto (`nome_uf`) precisa
+ter sido criado por um bloco **acima** desse texto.
+
+## Quem manda em quem
+
+Uma opção como `echo` pode ser definida em três lugares. **O mais específico
+ganha:**
+
+```text
+_quarto.yml (o site todo)  <  cabeçalho do .qmd (a página)  <  #| do bloco
+```
+
+No site do tutorial: o `_quarto.yml` esconde o código (`echo: false`); a página
+`dados.qmd` volta a mostrá-lo (`echo: true`); e na página `graficos.qmd` um
+único bloco usa `#| echo: true`.
+
+
+# Parte 3. Site e blog
+
+## O arquivo `_quarto.yml`: o que faz do conjunto de páginas um site
+
+Uma pasta com vários `.qmd` só vira **site** quando tem um arquivo chamado
+`_quarto.yml`. Ele vale para todas as páginas.
+
+```yaml
+project:
+  type: website           # isto transforma a pasta em um site
+
+website:
+  title: "Valor Adicionado Setorial"
+  navbar:                 # menu no topo
+    left:
+      - href: index.qmd   # arquivo da página
+        text: "Início"    # texto que aparece no menu
+      - href: dados.qmd
+        text: "Dados"
+
+lang: pt
+
+execute:
+  echo: false             # por padrão, esconde o código
+```
+
+**Para criar uma página nova:** (1) crie o arquivo `.qmd` na pasta; (2) coloque
+um item para ele em `navbar`; (3) rode `quarto render`.
+
+**Para ligar páginas:** use o nome do arquivo `.qmd`, como em
+`[Dados](dados.qmd)`. O Quarto troca por `.html` sozinho.
+
+::: {.callout-note}
+## Cada `.qmd` é uma sessão do R independente
+Um objeto criado em `dados.qmd` **não existe** em `mapas.qmd`. Por isso cada
+página que usa os dados baixa e prepara tudo de novo.
+:::
+
+## O blog: uma lista de posts que se monta sozinha
+
+Um blog é um site em que **cada post é um arquivo** dentro de `posts/`. A
+página inicial tem uma `listing`, que lê o cabeçalho de cada post e monta a
+lista.
+
+```yaml
+# cabeçalho do index.qmd
+title: "Blog Valor Adicionado"
+listing:
+  contents: posts          # procura os posts nesta pasta
+  sort: "date desc"        # mais recente primeiro
+  categories: true         # lista de categorias ao lado
+```
+
+O cabeçalho de **cada post** informa o que a lista vai mostrar:
+
+```yaml
+---
+title: "O que é valor adicionado?"
+description: "O conceito e uma tabela por setor."
+date: "2026-11-10"
+categories: [conceitos, tabelas]
+---
+```
+
+O arquivo `posts/_metadata.yml` guarda opções **comuns a todos os posts** (por
+exemplo, autor e código dobrável), para você não repeti-las em cada um.
+
+**Para publicar um post novo:** crie uma pasta em `posts/` (por exemplo,
+`04-meu-post/`), coloque nela um `index.qmd` com o cabeçalho acima e renderize.
+Não precisa mexer na página inicial.
+
+
+# Parte 4. Comandos de R, na ordem em que aparecem
+
+Os exemplos do tutorial seguem sempre o mesmo caminho: **baixar, arrumar,
+conferir, juntar ao mapa e desenhar**. A figura mostra os comandos de cada etapa
+e como o **nível da base** (a unidade de observação) muda ao longo do caminho.
+
+```{=latex}
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw=blue!60!black, fill=blue!7, rounded corners=2pt,
+              align=center, minimum width=2.75cm, minimum height=1.25cm,
+              font=\scriptsize},
+  lab/.style={font=\scriptsize\itshape, align=center, text width=2.75cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, blue!60!black}
+]
+\node[box] (a) {\texttt{get\_sidra()}\\ baixar os dados};
+\node[box, right=0.4cm of a] (b) {\texttt{pivot\_wider()}\\ arrumar a base};
+\node[box, right=0.4cm of b] (c) {\texttt{left\_join()}\\ juntar à malha};
+\node[box, right=0.4cm of c] (d) {\texttt{pivot\_longer()}\\ formato comprido};
+\node[box, right=0.4cm of d] (e) {\texttt{geom\_sf()}\\ desenhar o mapa};
+\foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
+\node[lab, below=2mm of a] {município $\times$ variável\\ (1.085 linhas)};
+\node[lab, below=2mm of b] {município\\ (217 linhas)};
+\node[lab, below=2mm of c] {município, agora com o desenho\\ (217 linhas)};
+\node[lab, below=2mm of d] {município $\times$ setor\\ (651 linhas; só nos mapas por setor)};
+\node[lab, below=2mm of e] {um mapa};
+\end{tikzpicture}
+\end{center}
+```
+
+Os números são os do Maranhão: 217 municípios; 5 variáveis do SIDRA (217 × 5 =
+1.085); 3 setores (217 × 3 = 651). Em cada etapa, **confira se o número de
+linhas é o esperado**. É assim que se pega um erro silencioso.
+
+## Etapa 1. Baixar do SIDRA
+
+### `get_sidra()` (pacote `sidrar`)
+
+**Para que serve.** Baixa uma tabela do SIDRA/IBGE direto para o R.
+
+```r
+va_sidra <- get_sidra(
+  x = 5938,                                # número da tabela
+  variable = c(498, 513, 517, 525, 6575),  # códigos das variáveis
+  period = "2021",                         # ano
+  geo = "City",                            # resultado por município
+  geo.filter = list("State" = 21)          # só o estado de código 21
+)
+```
+
+| Argumento     | Significa                                                           |
+|---------------|---------------------------------------------------------------------|
+| `x`           | o número da tabela no SIDRA (aqui, 5938: PIB dos Municípios)        |
+| `variable`    | quais variáveis da tabela pedir (um vetor de códigos)               |
+| `period`      | o ano. Use um ano **fixo**: com `"last"` o resultado muda a cada divulgação |
+| `geo`         | o nível do resultado: `"City"` (município), `"State"` (estado)      |
+| `geo.filter`  | onde procurar. `list("State" = 21)` é "dentro do estado 21 (Maranhão)" |
+
+**O que você recebe.** Uma base com **uma linha por município e por variável**
+(formato comprido), com `Valor` em **mil reais**. Aqui: 1.085 linhas.
+
+::: {.callout-warning}
+## Cuidado
+O código do município (`Município (Código)`) vem como **texto**. Isso importa
+na hora de juntar com o mapa (etapa 4).
+:::
+
+## Etapa 2. Arrumar a base
+
+Queremos **uma linha por município**, com cada variável em uma coluna. Veja o
+que acontece com um município real, Açailândia (MA):
+
+**Antes** (formato comprido): 5 linhas, uma por variável. São as linhas do
+`va_sidra`, já com as colunas renomeadas pelo `select()` do código abaixo.
+
+| `code_muni` | `municipio`     | `variavel` | `valor` (mil reais) |
+|-------------|-----------------|-----------:|--------------------:|
+| 2100055     | Açailândia - MA | 498        | 3.372.460           |
+| 2100055     | Açailândia - MA | 513        | 492.701             |
+| 2100055     | Açailândia - MA | 517        | 1.393.399           |
+| 2100055     | Açailândia - MA | 525        | 515.224             |
+| 2100055     | Açailândia - MA | 6575       | 971.135             |
+
+**Depois** do `pivot_wider()` (formato largo): **1 linha**, com uma coluna por
+variável.
+
+| `code_muni` | `municipio`     | `498`     | `513`   | `517`     | `525`   | `6575`  |
+|-------------|-----------------|----------:|--------:|----------:|--------:|--------:|
+| 2100055     | Açailândia - MA | 3.372.460 | 492.701 | 1.393.399 | 515.224 | 971.135 |
+
+```r
+va_municipios <- va_sidra %>%
+  select(
+    code_muni = `Município (Código)`,  # escolhe a coluna e já a renomeia
+    municipio = Município,
+    variavel  = `Variável (Código)`,
+    valor     = Valor
+  ) %>%
+  pivot_wider(names_from = variavel, values_from = valor) %>%
+  transmute(
+    code_muni,
+    municipio = str_remove(municipio, " - [A-Z]{2}$"),
+    va_total     = `498`,
+    va_agro      = `513`,
+    va_industria = `517`,
+    va_servicos  = `525` + `6575`
+  ) %>%
+  mutate(part_agro = va_agro / va_total)
+```
+
+| Comando                                   | O que faz                                                |
+|-------------------------------------------|----------------------------------------------------------|
+| `select(novo = antigo, ...)`              | escolhe colunas; com `=`, também renomeia                |
+| `pivot_wider(names_from, values_from)`    | **de comprido para largo**: os valores de `names_from` viram colunas, preenchidas com `values_from` |
+| `transmute(...)`                          | cria colunas novas e **descarta todas as outras**        |
+| `mutate(...)`                             | cria ou altera colunas e **mantém** as outras            |
+| `str_remove(texto, padrão)`               | apaga um pedaço do texto. Aqui tira o " - MA" do nome    |
+
+**Serviços = `525` + `6575`.** No SIDRA, o 525 é a administração pública
+(inclui educação e saúde públicas) e o 6575 são os demais serviços. A soma é o
+grupo "serviços".
+
+::: {.callout-note}
+## Por que as colunas se chamam `498`, `513`...
+Depois do `pivot_wider()`, os nomes das colunas são os valores de `variavel`.
+Nomes que são números precisam de **crases**: `` `498` ``.
+:::
+
+## Etapa 3. Conferir
+
+Depois de **cada** mudança de estrutura (download, pivô, junção), confira. Não
+é desconfiança: é a forma de descobrir erros que o R não avisa.
+
+```r
+va_municipios %>%
+  summarise(
+    linhas_sidra      = nrow(va_sidra),
+    municipios        = n(),
+    codigos_repetidos = anyDuplicated(code_muni),
+    valores_ausentes  = sum(is.na(va_total)),
+    maior_diferenca   = max(abs(va_agro + va_industria +
+                                va_servicos - va_total))
+  )
+```
+
+```text
+# A tibble: 1 × 5
+  linhas_sidra municipios codigos_repetidos valores_ausentes maior_diferenca
+         <int>      <int>             <int>            <int>           <dbl>
+1         1085        217                 0                0               2
+```
+
+| Comando                    | O que responde                                            | Esperado         |
+|----------------------------|-----------------------------------------------------------|------------------|
+| `nrow(base)`               | quantas linhas a base tem?                                | o número previsto |
+| `anyDuplicated(x)`         | algum valor se repete? Devolve **0** se não                | `0`              |
+| `sum(is.na(x))`            | quantos valores ausentes (`NA`)?                          | `0` (ou explicado) |
+| `stopifnot(condição)`      | para o R com **erro** se a condição não for verdadeira. Se for, não mostra nada | silêncio |
+
+```r
+stopifnot(
+  nrow(mapa_va) == nrow(municipios_geo),   # a junção não mudou as linhas
+  sum(is.na(mapa_va$va_total)) == 0        # nenhum município ficou sem dado
+)
+```
+
+**Sobre `maior_diferenca = 2`.** Soma dos setores menos o total, em mil reais.
+Em Açailândia: 492.701 + 1.393.399 + 515.224 + 971.135 = 3.372.459, contra
+3.372.460 no total. A diferença de 1 mil reais é **arredondamento da fonte**,
+irrelevante diante de milhões.
+
+## Etapa 4. Baixar o mapa e juntar
+
+### `read_municipality()` (pacote `geobr`)
+
+**Para que serve.** Baixa o desenho (o contorno) dos municípios.
+
+```r
+municipios_geo <- read_municipality(code_muni = "MA", year = 2021)
+```
+
+| Argumento   | Significa                                                      |
+|-------------|----------------------------------------------------------------|
+| `code_muni` | qual estado: a sigla (`"MA"`), ou `"all"` para o Brasil todo   |
+| `year`      | o ano da malha. Use o mesmo ano dos dados                      |
+
+**O que você recebe.** Um objeto `sf`: uma base comum com uma coluna extra,
+`geometry`, que guarda o desenho. As colunas principais são `code_muni`,
+`name_muni`, `abbrev_state` e `name_state`.
+
+### O problema do tipo da chave
+
+A **chave** que liga os dois lados é o código do município no IBGE (7
+dígitos). Mas no geobr ele é **número** e no SIDRA é **texto**:
+
+```r
+class(municipios_geo$code_muni)   # "numeric"   (geobr)
+class(va_municipios$code_muni)    # "character" (SIDRA)
+```
+
+O `left_join()` não junta número com texto. Passe o do geobr para texto:
+
+```r
+municipios_geo <- municipios_geo %>%
+  mutate(code_muni = as.character(code_muni))
+```
+
+### `left_join()` e `anti_join()`
+
+```r
+mapa_va <- municipios_geo %>%
+  left_join(va_municipios, by = "code_muni")
+```
+
+| Comando                      | O que faz                                                    |
+|------------------------------|--------------------------------------------------------------|
+| `left_join(A, B, by = chave)` | mantém **todas** as linhas de A e traz de B as colunas que casam pela chave |
+| `anti_join(A, B, by = chave)` | devolve as linhas de A que **não** têm par em B              |
+| `st_drop_geometry(x)`        | tira o desenho e devolve uma base comum (necessário para `anti_join()` com um objeto `sf`) |
+
+**Por que o mapa fica à esquerda?** Porque o resultado continua sendo um
+objeto espacial (desenhável) e nenhum município some do mapa, mesmo que falte
+dado para algum deles.
+
+**Como conferir a junção** (nos dois sentidos):
+
+```r
+tibble(
+  linhas_mapa    = nrow(mapa_va),
+  sem_dado_sidra = sum(is.na(mapa_va$va_total)),
+  sidra_sem_mapa = nrow(anti_join(va_municipios,
+                                  st_drop_geometry(municipios_geo),
+                                  by = "code_muni"))
+)
+```
+
+```text
+# A tibble: 1 × 3
+  linhas_mapa sem_dado_sidra sidra_sem_mapa
+        <int>          <int>          <int>
+1         217              0              0
+```
+
+Esperado: 217 linhas e dois zeros. Qualquer outro número significa que há
+municípios em uma base e não na outra, e isso deve ser investigado **antes** de
+desenhar o mapa.
+
+
+## Etapa 5. Classificar e mudar o formato
+
+### `case_when()`: classificar em categorias
+
+**Para que serve.** Cria uma categoria a partir de condições, testadas **na
+ordem**. Vale a primeira que for verdadeira.
+
+```r
+mapa_va <- mapa_va %>%
+  mutate(
+    setor_predominante = case_when(
+      part_agro >= part_industria &
+        part_agro >= part_servicos ~ "Agropecuária",
+      part_industria >= part_agro &
+        part_industria >= part_servicos ~ "Indústria",
+      TRUE ~ "Serviços"        # tudo o que sobrou
+    )
+  )
+```
+
+Lê-se: "se a participação da agropecuária é maior ou igual às outras duas, o
+setor predominante é Agropecuária; senão, se for a da indústria, Indústria;
+senão, Serviços". O `TRUE ~` final é o "caso contrário".
+
+Para contar quantos municípios há em cada grupo (no Maranhão: 197 de Serviços,
+11 de Agropecuária e 9 de Indústria):
+
+```r
+mapa_va %>% st_drop_geometry() %>% count(setor_predominante)
+```
+
+### `pivot_longer()`: de largo para comprido
+
+**Para que serve.** É o contrário do `pivot_wider()`. O `facet_wrap()` e o
+`position = "fill"` do ggplot precisam que os setores estejam em **uma única
+coluna**, e não em três.
+
+```r
+mapa_participacoes <- mapa_va %>%
+  select(code_muni, part_agro, part_industria, part_servicos) %>%
+  pivot_longer(
+    cols = starts_with("part_"),   # as colunas que viram linhas
+    names_to = "setor",            # coluna com os nomes antigos
+    values_to = "participacao"     # coluna com os valores
+  ) %>%
+  mutate(setor = recode(setor,
+    part_agro = "Agropecuária", part_industria = "Indústria",
+    part_servicos = "Serviços"
+  ))
+```
+
+**A unidade de observação muda:** de uma linha por município (217) para uma por
+**município × setor** (651). Confira: `nrow(mapa_participacoes) == 3 * nrow(mapa_va)`
+deve dar `TRUE`.
+
+`recode(coluna, antigo = "novo")` troca os valores de uma coluna por outros
+nomes (aqui, tira o prefixo técnico `part_`).
+
+## Etapa 6. Desenhar com o ggplot2
+
+O `ggplot2` monta o gráfico em **camadas**, somadas com `+`: primeiro os dados,
+depois a forma, depois as escalas e os textos.
+
+```r
+ggplot(mapa_va) +                                     # 1. os dados
+  geom_sf(aes(fill = setor_predominante),             # 2. a forma: o mapa
+          color = "white", linewidth = 0.1) +
+  scale_fill_manual(values = c(                       # 3. as cores
+    "Agropecuária" = "#2ca25f",
+    "Indústria"    = "#f16913",
+    "Serviços"     = "#3182bd"
+  )) +
+  labs(fill = "Setor predominante",                   # 4. os textos
+       caption = "Fonte: IBGE (SIDRA, tabela 5938)") +
+  theme_void(base_size = 14)                          # 5. o visual
+```
+
+| Comando                        | O que faz                                                      |
+|--------------------------------|----------------------------------------------------------------|
+| `ggplot(base)`                 | começa o gráfico, dizendo qual base usar                       |
+| `geom_sf(aes(fill = coluna))`  | desenha o mapa e **pinta cada município** pelo valor de `coluna`. `aes()` liga uma coluna a uma característica visual |
+| `scale_fill_manual(values = ...)` | escolhe a cor de cada categoria                             |
+| `scale_fill_viridis_c(...)`    | escala de cores para números (o `c` é de contínua). `direction = -1` escurece os valores altos; `limits = c(0, 1)` fixa a escala |
+| `facet_wrap(~ setor)`          | **repete** o gráfico, um painel para cada valor de `setor`     |
+| `labs(...)`                    | títulos, legendas e fonte                                      |
+| `theme_void()`                 | tira eixos e fundo: ideal para mapas                           |
+| `theme_minimal()`              | visual limpo, com eixos: ideal para gráficos comuns            |
+
+### Outros gráficos usados nos exemplos
+
+```r
+# barras empilhadas até 100%: composição do VA nos 10 maiores municípios
+ggplot(composicao, aes(x = va, y = municipio, fill = setor)) +
+  geom_col(position = "fill")
+
+# histograma: quantos municípios têm cada participação da agropecuária
+ggplot(va_municipios, aes(x = part_agro)) +
+  geom_histogram(binwidth = 0.05, boundary = 0)
+```
+
+| Comando                          | O que faz                                                   |
+|----------------------------------|-------------------------------------------------------------|
+| `geom_col(position = "fill")`    | barras empilhadas em que **cada barra vai a 100%**: mostra a *composição* |
+| `geom_histogram(binwidth = 0.05)` | conta quantas observações caem em cada faixa de 5 pontos percentuais |
+| `fct_reorder(municipio, va, .fun = sum)` | ordena as categorias do gráfico pelo valor (aqui, do maior ao menor VA total) |
+
+### `knitr::kable()`: tabelas
+
+Transforma uma base em tabela formatada na página:
+
+```r
+va_municipios %>%
+  arrange(desc(va_total)) %>%      # ordena do maior para o menor
+  slice_head(n = 10) %>%           # fica com as 10 primeiras linhas
+  knitr::kable(align = "lrrrr")    # l = esquerda, r = direita
+```
+
+
+# Parte 5. Erros comuns, em português
+
+| Mensagem ou sintoma                                          | O que significa e como resolver                                        |
+|--------------------------------------------------------------|------------------------------------------------------------------------|
+| `there is no package called 'sidrar'` (ou `geobr`, `sf`)     | o pacote não está instalado. Rode `install.packages("sidrar")`         |
+| `object 'nome_uf' not found`                                 | o objeto é usado **antes** do bloco que o cria. O Quarto roda de cima para baixo: mova o bloco para cima |
+| `Can't join x$code_muni with y$code_muni because of incompatible types` | a chave é número em uma base e texto na outra. Use `as.character()` na que for número |
+| `sem_dado_sidra` diferente de 0, ou municípios cinza no mapa | o código e a sigla do estado não são do mesmo estado, ou há `NA` no SIDRA. Confira `uf_codigo` e `uf_sigla` |
+| `nome_setor %in% ... is not TRUE`                            | um `stopifnot()` parou o código de propósito: o valor que você passou não existe na base |
+| erro de conexão ou `timeout` ao baixar dados                 | sem internet, ou SIDRA/geobr fora do ar. Confira a conexão e tente de novo. Antes de `read_municipality()`, use `options(timeout = 600)` |
+| o YAML dá erro de leitura                                    | Tab em vez de espaços, ou recuo errado                                 |
+| aparece `?@fig-nome` no texto                                | o `label` do bloco não começa com `fig-`, ou falta o `fig-cap`         |
+| mudei o código e a página não mudou                          | falta renderizar de novo (`quarto render`)                             |
+| a página nova não aparece no menu do site                    | falta incluí-la em `navbar`, no `_quarto.yml`                          |
+
+
+\newpage
+
+# Parte 6. Cola rápida: "Quero... então uso..."
+
+| Quero...                                           | Uso...                                                       |
+|----------------------------------------------------|--------------------------------------------------------------|
+| gerar a página de um arquivo                       | `quarto render arquivo.qmd`                                  |
+| gerar o site ou blog inteiro                       | `quarto render` (dentro da pasta do projeto)                 |
+| ver a página enquanto escrevo                      | `quarto preview`                                             |
+| esconder o código e mostrar só o resultado         | `echo: false`                                                |
+| deixar o código dobrável                           | `code-fold: true`, em `format: html:`                        |
+| gerar um único arquivo `.html`                     | `embed-resources: true`                                      |
+| ter índice na lateral                              | `toc: true`                                                  |
+| escrever o valor de um objeto no texto             | `` `r objeto` ``                                             |
+| numerar e citar uma figura                         | opções `label: fig-nome` e `fig-cap: "..."`; no texto, `@fig-nome` |
+| destacar um aviso                                  | `::: {.callout-warning}` ... `:::`                           |
+| criar uma página nova no site                      | novo `.qmd` + item em `navbar` no `_quarto.yml`              |
+| criar um post novo no blog                         | nova pasta em `posts/` com um `index.qmd`                    |
+| baixar uma tabela do SIDRA                         | `get_sidra(x, variable, period, geo, geo.filter)`            |
+| baixar o desenho dos municípios                    | `read_municipality(code_muni = "MA", year = 2021)`           |
+| uma linha por município, variáveis em colunas      | `pivot_wider(names_from, values_from)`                       |
+| variáveis em colunas virando linhas                | `pivot_longer(cols, names_to, values_to)`                    |
+| juntar duas bases pela chave                       | `left_join(A, B, by = "chave")`                              |
+| descobrir quem ficou sem par                       | `anti_join(A, B, by = "chave")`                              |
+| parar o código se algo estiver errado              | `stopifnot(condição)`                                        |
+| criar categorias a partir de condições             | `case_when(condição ~ "valor", TRUE ~ "outro")`              |
+| pintar o mapa por uma coluna                       | `geom_sf(aes(fill = coluna))`                                |
+| um gráfico para cada categoria                     | `facet_wrap(~ coluna)`                                       |
+| barras que somam 100%                              | `geom_col(position = "fill")`                                |
+| mostrar uma base como tabela                       | `knitr::kable(base)`                                         |
+
+::: {.callout-tip}
+## Regra de ouro
+Depois de **cada** mudança na estrutura da base (baixar, pivotar, juntar,
+agregar), pergunte: *qual é a unidade de observação agora e quantas linhas eu
+espero?* Depois, confira com `nrow()`, `anyDuplicated()` e `sum(is.na())`.
+:::

@@ -1,0 +1,149 @@
+---
+title: "Qual setor predomina em cada município?"
+description: "Um mapa do Maranhão feito com geobr e ggplot2, colorido pelo setor de maior participação no valor adicionado."
+date: "2026-11-24"
+categories: [mapas]
+---
+
+Nos posts anteriores vimos o valor adicionado em tabelas e gráficos. Agora
+colocamos os municípios no **mapa**. Para isso precisamos de duas bases: os
+dados do SIDRA e o desenho dos municípios, do pacote `geobr`. A ponte entre as
+duas é o **código do município no IBGE**.
+
+## Dados e malha municipal
+
+O bloco abaixo baixa os dados (como nos posts anteriores) e também a malha
+municipal de 2021.
+
+```{r}
+#| label: dados-sidra-e-malha
+
+library(tidyverse)
+library(sidrar)
+library(sf)
+library(geobr)
+
+options(timeout = 600)   # a malha é um arquivo grande
+
+uf_codigo <- 21     # código do IBGE do estado
+uf_sigla  <- "MA"   # sigla do mesmo estado
+
+va_sidra <- get_sidra(
+  x = 5938, variable = c(498, 513, 517, 525, 6575), period = "2021",
+  geo = "City", geo.filter = list("State" = uf_codigo)
+)
+
+va_municipios <- va_sidra %>%
+  select(
+    code_muni = `Município (Código)`, municipio = Município,
+    variavel = `Variável (Código)`, valor = Valor
+  ) %>%
+  pivot_wider(names_from = variavel, values_from = valor) %>%
+  transmute(
+    code_muni,
+    municipio = str_remove(municipio, " - [A-Z]{2}$"),
+    va_total = `498`, va_agro = `513`, va_industria = `517`,
+    va_adm_publica = `525`, va_servicos = `525` + `6575`
+  ) %>%
+  mutate(
+    part_agro = va_agro / va_total,
+    part_industria = va_industria / va_total,
+    part_servicos = va_servicos / va_total
+  )
+
+municipios_geo <- read_municipality(code_muni = uf_sigla, year = 2021)
+```
+
+## Juntando as duas bases
+
+Há um detalhe que causa erro silencioso: no `geobr`, o código do município vem
+como **número**; no SIDRA, como **texto**. O `left_join()` não junta texto com
+número. Por isso passamos o código da malha para texto antes de juntar.
+
+```{r}
+#| label: juncao
+
+class(municipios_geo$code_muni)   # numérico no geobr
+class(va_municipios$code_muni)    # texto no SIDRA
+
+municipios_geo <- municipios_geo %>%
+  mutate(code_muni = as.character(code_muni))
+
+# A malha vai à esquerda, para o resultado continuar sendo um mapa.
+mapa_va <- municipios_geo %>%
+  left_join(va_municipios, by = "code_muni")
+
+# Conferências da junção.
+tibble(
+  linhas_mapa    = nrow(mapa_va),                  # esperado: igual ao nº de municípios
+  sem_dado_sidra = sum(is.na(mapa_va$va_total)),   # esperado: 0
+  sidra_sem_mapa = nrow(anti_join(va_municipios, st_drop_geometry(municipios_geo),
+                                  by = "code_muni"))   # esperado: 0
+)
+```
+
+Se `sem_dado_sidra` ou `sidra_sem_mapa` fossem diferentes de zero, haveria
+municípios que existem em uma base e não na outra, e isso precisaria ser
+investigado antes de desenhar o mapa.
+
+## O mapa
+
+Para cada município, descobrimos qual dos três setores tem a maior
+participação no VA e pintamos o município com a cor desse setor.
+
+```{r}
+#| label: fig-mapa
+#| fig-cap: "Setor com maior participação no valor adicionado de cada município do Maranhão, 2021"
+#| fig-alt: "Mapa dos municípios do Maranhão, coloridos pelo setor predominante no valor adicionado: agropecuária, indústria ou serviços."
+#| fig-height: 7
+
+mapa_va <- mapa_va %>%
+  mutate(
+    setor_predominante = case_when(
+      part_agro >= part_industria & part_agro >= part_servicos ~ "Agropecuária",
+      part_industria >= part_agro & part_industria >= part_servicos ~ "Indústria",
+      TRUE ~ "Serviços"
+    )
+  )
+
+ggplot(mapa_va) +
+  geom_sf(aes(fill = setor_predominante), color = "white", linewidth = 0.1) +
+  scale_fill_manual(values = c(
+    "Agropecuária" = "#2ca25f",
+    "Indústria"    = "#f16913",
+    "Serviços"     = "#3182bd"
+  )) +
+  labs(
+    fill = "Setor predominante",
+    caption = "Fonte: IBGE (SIDRA, tabela 5938) e malha municipal do IBGE, via geobr"
+  ) +
+  theme_void(base_size = 14)
+```
+
+A @fig-mapa mostra onde cada setor predomina. A contagem de municípios por
+grupo:
+
+```{r}
+#| label: contagem-predominante
+
+mapa_va %>%
+  st_drop_geometry() %>%
+  count(setor_predominante, name = "municipios") %>%
+  arrange(desc(municipios)) %>%
+  knitr::kable()
+```
+
+::: {.callout-warning}
+## Serviços inclui administração pública
+O grupo "serviços" soma a administração pública (inclui educação e saúde
+públicas) e os demais serviços. Isso ajuda a explicar por que "serviços"
+predomina em tantos municípios: na mediana dos municípios, a administração
+pública sozinha responde por
+`r round(100 * median(va_municipios$va_adm_publica / va_municipios$va_total))`%
+do VA.
+:::
+
+Um mapa mostra **onde** estão os municípios, mas não mostra o **tamanho** da
+economia de cada um. Um município pequeno e um grande têm a mesma cor se o
+setor predominante for o mesmo. Por isso vale combinar o mapa com os gráficos
+e tabelas dos posts anteriores.

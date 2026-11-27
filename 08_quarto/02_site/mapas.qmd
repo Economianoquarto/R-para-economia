@@ -1,0 +1,151 @@
+---
+title: "Mapas"
+---
+
+```{r}
+#| label: dados-sidra-e-malha
+
+# Esta página baixa os dados do SIDRA (mesmo código da página "Dados") e
+# também a malha dos municípios, com o geobr. O código fica oculto por causa
+# do "echo: false" do _quarto.yml.
+
+library(tidyverse)
+library(sidrar)
+library(sf)
+library(geobr)
+
+options(timeout = 600)   # a malha é um arquivo grande
+
+uf_codigo <- 21     # código do IBGE do estado
+uf_sigla  <- "MA"   # sigla do mesmo estado
+
+va_sidra <- get_sidra(
+  x = 5938, variable = c(498, 513, 517, 525, 6575), period = "2021",
+  geo = "City", geo.filter = list("State" = uf_codigo)
+)
+
+va_municipios <- va_sidra %>%
+  select(
+    code_muni = `Município (Código)`, municipio = Município,
+    variavel = `Variável (Código)`, valor = Valor
+  ) %>%
+  pivot_wider(names_from = variavel, values_from = valor) %>%
+  transmute(
+    code_muni,
+    municipio = str_remove(municipio, " - [A-Z]{2}$"),
+    va_total = `498`, va_agro = `513`, va_industria = `517`,
+    va_adm_publica = `525`, va_servicos = `525` + `6575`
+  ) %>%
+  mutate(
+    part_agro = va_agro / va_total,
+    part_industria = va_industria / va_total,
+    part_servicos = va_servicos / va_total
+  )
+
+# Malha municipal. No geobr o código vem como número; no SIDRA, como texto.
+# Passamos o da malha para texto para os dois ficarem iguais.
+municipios_geo <- read_municipality(code_muni = uf_sigla, year = 2021) %>%
+  mutate(code_muni = as.character(code_muni))
+
+# Junção: a malha vai à esquerda, para o resultado continuar sendo um mapa.
+mapa_va <- municipios_geo %>%
+  left_join(va_municipios, by = "code_muni")
+
+# Conferência silenciosa: o R para com erro se algum município ficou sem dado
+# ou se a junção mudou o número de linhas.
+stopifnot(
+  nrow(mapa_va) == nrow(municipios_geo),
+  sum(is.na(mapa_va$va_total)) == 0
+)
+
+cores_setores <- c(
+  "Agropecuária" = "#2ca25f",
+  "Indústria"    = "#f16913",
+  "Serviços"     = "#3182bd"
+)
+```
+
+Os mapas desta página juntam dois conjuntos de dados pelo **código do município
+no IBGE**: os valores do SIDRA e o desenho dos municípios, do `geobr`. A
+junção foi conferida no código (se algum município ficasse sem dado, a página
+nem seria gerada). Estado analisado: **`r unique(mapa_va$name_state)`**.
+
+## Setor predominante
+
+A @fig-setor-predominante pinta cada município com a cor do setor de maior
+participação no seu VA.
+
+```{r}
+#| label: fig-setor-predominante
+#| fig-cap: "Setor com maior participação no valor adicionado de cada município, 2021"
+#| fig-alt: "Mapa dos municípios do estado, coloridos pelo setor predominante no valor adicionado: agropecuária, indústria ou serviços."
+#| fig-height: 7
+
+mapa_va <- mapa_va %>%
+  mutate(
+    setor_predominante = case_when(
+      part_agro >= part_industria & part_agro >= part_servicos ~ "Agropecuária",
+      part_industria >= part_agro & part_industria >= part_servicos ~ "Indústria",
+      TRUE ~ "Serviços"
+    )
+  )
+
+ggplot(mapa_va) +
+  geom_sf(aes(fill = setor_predominante), color = "white", linewidth = 0.1) +
+  scale_fill_manual(values = cores_setores) +
+  labs(
+    fill = "Setor predominante",
+    caption = "Fonte: IBGE (SIDRA, tabela 5938) e malha municipal do IBGE, via geobr"
+  ) +
+  theme_void(base_size = 14)
+```
+
+::: {.callout-warning}
+## Serviços inclui administração pública
+O grupo "serviços" soma a administração pública (inclui educação e saúde
+públicas) e os demais serviços. Isso ajuda a explicar por que "serviços"
+predomina em tantos municípios: na mediana dos municípios, a administração
+pública sozinha responde por
+`r round(100 * median(va_municipios$va_adm_publica / va_municipios$va_total))`%
+do VA.
+:::
+
+## Participação de cada setor
+
+O mapa anterior só mostra **quem ganha**. Os mapas abaixo mostram **quanto** cada
+setor representa no VA de cada município. Em vez de um menu para escolher o
+setor, o `facet_wrap()` desenha os três lado a lado, todos com a mesma escala
+de cores (0% a 100%).
+
+```{r}
+#| label: fig-participacoes
+#| fig-cap: "Participação de cada setor no valor adicionado dos municípios, 2021"
+#| fig-alt: "Três mapas lado a lado, um para cada setor, com a participação do setor no valor adicionado de cada município."
+#| fig-width: 10
+#| fig-height: 5
+
+# Formato comprido: de uma linha por município para uma linha por município x setor.
+mapa_participacoes <- mapa_va %>%
+  select(code_muni, part_agro, part_industria, part_servicos) %>%
+  pivot_longer(
+    cols = starts_with("part_"),
+    names_to = "setor",
+    values_to = "participacao"
+  ) %>%
+  mutate(setor = recode(setor,
+    part_agro = "Agropecuária", part_industria = "Indústria", part_servicos = "Serviços"
+  ))
+
+ggplot(mapa_participacoes) +
+  geom_sf(aes(fill = participacao), color = "white", linewidth = 0.05) +
+  facet_wrap(~ setor) +
+  scale_fill_viridis_c(
+    option = "magma", direction = -1,
+    limits = c(0, 1), labels = scales::percent_format(accuracy = 1)
+  ) +
+  labs(
+    fill = "Participação\nno VA",
+    caption = "Fonte: IBGE (SIDRA, tabela 5938) e malha municipal do IBGE, via geobr"
+  ) +
+  theme_void(base_size = 14)
+```

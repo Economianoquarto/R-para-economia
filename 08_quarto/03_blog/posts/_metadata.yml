@@ -1,0 +1,19 @@
+# ----------------------------------------------------------------------------
+# _metadata.yml: opções que valem para TODOS os posts desta pasta (posts/).
+# Assim não é preciso repetir o mesmo cabeçalho em cada post.
+# Um post pode sobrescrever qualquer uma delas no seu próprio cabeçalho.
+# ----------------------------------------------------------------------------
+
+author: "Caio Lopes"
+title-block-banner: true
+
+format:
+  html:
+    code-fold: true            # o código fica dentro de uma caixa dobrável
+    code-summary: "Ver o código"
+    toc: true
+
+execute:
+  echo: true                   # o código existe (e fica dobrado, pelo item acima)
+  warning: false
+  message: false

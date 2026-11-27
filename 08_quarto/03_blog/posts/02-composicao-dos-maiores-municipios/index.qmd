@@ -1,0 +1,135 @@
+---
+title: "Como é o valor adicionado nos maiores municípios?"
+description: "Gráficos com ggplot2: a composição setorial dos dez maiores municípios do Maranhão e a distribuição da participação da agropecuária."
+date: "2026-11-17"
+categories: [gráficos]
+---
+
+No [post anterior](../01-o-que-e-valor-adicionado/index.qmd) baixamos os dados do
+SIDRA e calculamos o valor adicionado do estado. Agora olhamos para os
+municípios. O bloco abaixo repete o download e o preparo dos dados, porque
+**cada post é uma sessão do R independente**.
+
+```{r}
+#| label: dados-sidra
+
+library(tidyverse)
+library(sidrar)
+
+uf_codigo <- 21   # código do IBGE do estado (21 = Maranhão)
+
+va_sidra <- get_sidra(
+  x = 5938, variable = c(498, 513, 517, 525, 6575), period = "2021",
+  geo = "City", geo.filter = list("State" = uf_codigo)
+)
+
+va_municipios <- va_sidra %>%
+  select(
+    code_muni = `Município (Código)`, municipio = Município,
+    variavel = `Variável (Código)`, valor = Valor
+  ) %>%
+  pivot_wider(names_from = variavel, values_from = valor) %>%
+  transmute(
+    code_muni,
+    municipio = str_remove(municipio, " - [A-Z]{2}$"),
+    va_total = `498`, va_agro = `513`, va_industria = `517`,
+    va_servicos = `525` + `6575`
+  ) %>%
+  mutate(
+    part_agro = va_agro / va_total,
+    part_industria = va_industria / va_total,
+    part_servicos = va_servicos / va_total
+  )
+
+# Conferência: 1 linha por município e nenhum valor ausente.
+tibble(
+  municipios        = nrow(va_municipios),
+  codigos_repetidos = anyDuplicated(va_municipios$code_muni),   # esperado: 0
+  valores_ausentes  = sum(is.na(va_municipios))                 # esperado: 0
+)
+```
+
+## Os dez maiores municípios
+
+Primeiro escolhemos os dez municípios de maior VA total. Depois passamos a base
+para o formato comprido (`pivot_longer()`), com uma linha por **município ×
+setor**, que é o formato que o `ggplot2` espera para empilhar as barras.
+
+```{r}
+#| label: composicao-dez-maiores
+
+dez_maiores <- va_municipios %>%
+  arrange(desc(va_total)) %>%
+  slice_head(n = 10)
+
+composicao_dez_maiores <- dez_maiores %>%
+  select(municipio, va_agro, va_industria, va_servicos) %>%
+  pivot_longer(cols = starts_with("va_"), names_to = "setor", values_to = "va") %>%
+  mutate(
+    setor = recode(setor,
+      va_agro = "Agropecuária", va_industria = "Indústria", va_servicos = "Serviços"
+    ),
+    municipio = fct_reorder(municipio, va, .fun = sum)   # ordena pelo VA total
+  )
+
+# Conferência: 10 municípios x 3 setores = 30 linhas.
+nrow(composicao_dez_maiores)
+```
+
+A @fig-composicao mostra a composição do VA de cada um. Cada barra soma 100%.
+
+```{r}
+#| label: fig-composicao
+#| fig-cap: "Composição do valor adicionado dos dez maiores municípios do Maranhão, 2021"
+#| fig-alt: "Gráfico de barras horizontais empilhadas até 100%, com a participação de agropecuária, indústria e serviços no valor adicionado dos dez maiores municípios."
+
+cores_setores <- c(
+  "Agropecuária" = "#2ca25f",
+  "Indústria"    = "#f16913",
+  "Serviços"     = "#3182bd"
+)
+
+ggplot(composicao_dez_maiores, aes(x = va, y = municipio, fill = setor)) +
+  geom_col(position = "fill") +                          # cada barra vai a 100%
+  scale_x_continuous(labels = scales::percent) +
+  scale_fill_manual(values = cores_setores) +
+  labs(x = "Participação no VA", y = NULL, fill = "Setor",
+       caption = "Fonte: IBGE (SIDRA, tabela 5938)") +
+  theme_minimal(base_size = 14)
+```
+
+Os municípios aparecem do maior VA total (em cima) para o menor (embaixo).
+Repare que o **tamanho** do município não diz qual é o setor mais importante
+nele: municípios de VA parecido podem ter composições muito diferentes.
+
+## Todos os municípios
+
+A @fig-histograma olha para os `r nrow(va_municipios)` municípios do estado, e
+não só para os dez maiores. Cada barra conta quantos municípios têm certa
+participação da agropecuária no VA, em faixas de 5 pontos percentuais.
+
+```{r}
+#| label: fig-histograma
+#| fig-cap: "Distribuição da participação da agropecuária no valor adicionado dos municípios, 2021"
+#| fig-alt: "Histograma com o número de municípios em cada faixa de participação da agropecuária no valor adicionado."
+
+ggplot(va_municipios, aes(x = part_agro)) +
+  geom_histogram(binwidth = 0.05, boundary = 0, fill = "#2ca25f", color = "white") +
+  scale_x_continuous(labels = scales::percent_format(accuracy = 1)) +
+  labs(
+    x = "Participação da agropecuária no VA do município",
+    y = "Número de municípios",
+    caption = "Fonte: IBGE (SIDRA, tabela 5938)"
+  ) +
+  theme_minimal(base_size = 14)
+```
+
+```{r}
+#| label: contagem-agro-baixa
+
+n_agro_baixa <- sum(va_municipios$part_agro < 0.10)
+```
+
+Em `r n_agro_baixa` municípios (`r round(100 * n_agro_baixa / nrow(va_municipios))`%),
+a agropecuária responde por menos de 10% do VA. No próximo post, vemos **onde**
+ficam os municípios em que cada setor predomina.

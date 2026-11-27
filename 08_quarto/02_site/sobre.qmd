@@ -1,0 +1,38 @@
+---
+title: "Sobre"
+toc: false
+---
+
+Este site é um exemplo didático do curso **Economia no Quarto: Ciência de
+Dados para Economia**, de Caio Lopes.
+
+## Como ele foi montado
+
+| Arquivo        | Papel no site                                                    |
+|----------------|------------------------------------------------------------------|
+| `_quarto.yml`  | Configuração geral: menu, tema, idioma e opções do código        |
+| `index.qmd`    | Página inicial (só texto)                                        |
+| `dados.qmd`    | Download dos dados do SIDRA, cálculo das participações e conferências |
+| `graficos.qmd` | Gráficos com `ggplot2`                                           |
+| `mapas.qmd`    | Mapas com `geobr` e `geom_sf()`                                  |
+| `sobre.qmd`    | Esta página                                                      |
+
+Para gerar o site, abra a pasta `02_site` e rode `quarto render` no terminal.
+O resultado é uma pasta chamada `_site`, com arquivos HTML comuns. Abra
+`_site/index.html` no navegador para ver o site.
+
+## Fontes
+
+- IBGE, SIDRA, Tabela 5938: *Produto Interno Bruto dos Municípios*, 2021
+  (valores em mil reais, a preços correntes). Baixada com o pacote `sidrar`.
+- IBGE, malha municipal de 2021, baixada com o pacote `geobr`.
+
+## O que este site não tem
+
+Não há menus que dependam do R, mapas interativos nem aplicativos Shiny.
+Tudo o que o R produz (números, tabelas, gráficos e mapas) é calculado uma
+única vez, na hora de gerar o site. Por isso o resultado pode ser publicado em
+qualquer servidor de páginas estáticas.
+
+O material completo do curso está em
+[github.com/Economianoquarto/R-para-economia](https://github.com/Economianoquarto/R-para-economia).
