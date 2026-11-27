@@ -21,7 +21,7 @@ execute:
   message: false                  # não mostra mensagens do R na página
 ---
 
-## O que é?
+## O que é o que é?
 
 Esta página mostra quanto a **agropecuária**, a **indústria** e os **serviços**
 representam no Valor Adicionado (VA) de cada município de um estado em 2021.
